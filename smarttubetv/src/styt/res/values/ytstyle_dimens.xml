@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 16:9 thumbnails like YouTube (upstream: 200dp x 110dp) -->
+    <dimen name="card_width">200dp</dimen>
+    <dimen name="card_height">113dp</dimen>
+</resources>

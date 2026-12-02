@@ -1,0 +1,155 @@
+# YT Style - Build
+# Builds the YouTube-style SmartTube (flavor "styt"), signs it with your key and publishes it:
+#   - a versioned release:   yt-v<version>-<run>
+#   - a fixed "yt-latest" release whose download links never change, e.g.
+#     https://github.com/<you>/SmartTube/releases/download/yt-latest/smarttube_yt_armeabi-v7a.apk
+#     It also holds smarttube_yt.json, which the app's own updater (Settings > About) checks.
+#
+# Runs: after the sync workflow merged a new SmartTube stable, when you push to yt-style, or by hand.
+# Needs repository secrets: SIGNING_KEY (base64 .jks), KEY_STORE_PASSWORD, ALIAS, KEY_PASSWORD.
+
+name: YT Style - Build
+
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    branches: [ yt-style ]
+    paths-ignore:
+      - 'ytstyle/**.md'
+      - 'ytstyle/OVERRIDES.txt'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ytstyle-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout yt-style
+        uses: actions/checkout@v4
+        with:
+          ref: yt-style
+          submodules: recursive
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Configure signing
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_KEY" ] || [ -z "$KEY_STORE_PASSWORD" ] || [ -z "$ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Missing signing secrets. Add SIGNING_KEY, KEY_STORE_PASSWORD, ALIAS and KEY_PASSWORD (see ytstyle/README.md)."
+            exit 1
+          fi
+          echo "$SIGNING_KEY" | base64 --decode > "$RUNNER_TEMP/ytstyle.jks"
+          {
+            echo "storePassword=$KEY_STORE_PASSWORD"
+            echo "keyAlias=$ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+            echo "storeFile=$RUNNER_TEMP/ytstyle.jks"
+          } > keystore.properties
+
+      - name: Set version and in-app update link
+        id: ver
+        run: |
+          GRADLE=smarttubetv/build.gradle
+          UP_CODE=$(grep -m1 -oP 'versionCode \K[0-9]+' "$GRADLE")
+          # Own version code: upstream code * 1000 + build number, so every build (also your own
+          # design tweaks on the same SmartTube version) counts as an update on the TV.
+          YT_CODE=$(( UP_CODE * 1000 + GITHUB_RUN_NUMBER % 1000 ))
+          sed -i "0,/versionCode [0-9]\+/s//versionCode ${YT_CODE}/" "$GRADLE"
+          sed -i 's/versionName "\([^"]*\)"/versionName "\1-yt"/' "$GRADLE"
+          NAME=$(grep -m1 -oP 'versionName "\K[^"]+' "$GRADLE")
+
+          # Point the built-in updater (Settings > About) at this repo's yt-latest release
+          BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/yt-latest"
+          cat > smarttubetv/src/styt/res/values/ytstyle_updates.xml <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string-array name="update_urls">
+                  <item>${BASE}/smarttube_yt.json</item>
+              </string-array>
+          </resources>
+          EOF
+
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$YT_CODE" >> "$GITHUB_OUTPUT"
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+
+      - name: Build APKs
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleStytRelease
+
+      - name: Collect APKs
+        env:
+          NAME: ${{ steps.ver.outputs.name }}
+          CODE: ${{ steps.ver.outputs.code }}
+          BASE: ${{ steps.ver.outputs.base }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          for f in smarttubetv/build/outputs/apk/styt/release/*.apk; do
+            abi="${f##*_}"          # e.g. armeabi-v7a.apk / universal.apk
+            cp "$f" "$RUNNER_TEMP/out/smarttube_yt_${abi}"
+          done
+
+          # Update manifest read by the app's built-in updater (same format as upstream)
+          UPSTREAM_NAME=$(cut -d' ' -f2 ytstyle/UPSTREAM_STABLE 2>/dev/null || echo "?")
+          jq -n --arg base "$BASE" --arg name "$NAME" --argjson code "$CODE" --arg up "$UPSTREAM_NAME" '{
+            "package": {
+              "downloadUrlList":            [ "\($base)/smarttube_yt_armeabi-v7a.apk" ],
+              "downloadUrlList_arm64-v8a":  [ "\($base)/smarttube_yt_arm64-v8a.apk" ],
+              "downloadUrlList_x86":        [ "\($base)/smarttube_yt_x86.apk" ]
+            },
+            ($name): {
+              "versionCode": $code,
+              "changelog": [ "SmartTube YT build based on SmartTube stable \($up)" ]
+            }
+          }' > "$RUNNER_TEMP/out/smarttube_yt.json"
+
+          ls -la "$RUNNER_TEMP/out"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: smarttube-yt-${{ steps.ver.outputs.name }}
+          path: ${{ runner.temp }}/out/*
+
+      - name: Publish GitHub releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.name }}
+        run: |
+          SHA=$(git rev-parse HEAD)
+          UPSTREAM=$(cat ytstyle/UPSTREAM_STABLE 2>/dev/null || echo "unknown")
+          NOTES="SmartTube ${VERSION} with the YT Style look.
+          Based on upstream stable: ${UPSTREAM}
+
+          For the Nebula Cosmos (or most Android TV devices) use smarttube_yt_armeabi-v7a.apk."
+
+          # Versioned release (keeps old builds for rollback)
+          gh release create "yt-v${VERSION}-${GITHUB_RUN_NUMBER}" "$RUNNER_TEMP"/out/* \
+            --target "$SHA" --title "SmartTube YT ${VERSION}" --notes "$NOTES" --latest=false
+
+          # Fixed release with download links that never change
+          gh release delete yt-latest --cleanup-tag --yes || true
+          gh release create yt-latest "$RUNNER_TEMP"/out/* \
+            --target "$SHA" --title "SmartTube YT (latest)" --notes "$NOTES" --latest
+
+          {
+            echo "### SmartTube YT ${VERSION}"
+            echo "Download: https://github.com/${GITHUB_REPOSITORY}/releases/download/yt-latest/smarttube_yt_armeabi-v7a.apk"
+          } >> "$GITHUB_STEP_SUMMARY"

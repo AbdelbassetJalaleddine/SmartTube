@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- YT Style defaults. Off here; the "styt" flavor turns it on (src/styt/res/values/ytstyle_enable.xml). -->
+<resources>
+    <bool name="ytstyle_enabled">false</bool>
+
+    <item type="id" name="ytstyle_card_tag" />
+
+    <color name="ytstyle_background">#0F0F0F</color>
+    <color name="ytstyle_text_primary">#F1F1F1</color>
+    <color name="ytstyle_text_secondary">#AAAAAA</color>
+    <color name="ytstyle_focus_ring">#FFFFFF</color>
+
+    <dimen name="ytstyle_thumb_corner_radius">10dp</dimen>
+    <dimen name="ytstyle_focus_ring_width">3dp</dimen>
+    <dimen name="ytstyle_badge_corner_radius">4dp</dimen>
+    <dimen name="ytstyle_badge_margin">6dp</dimen>
+    <dimen name="ytstyle_card_text_top_padding">8dp</dimen>
+</resources>

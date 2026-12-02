@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Turns on the YT Style card look (see java/.../tv/ytstyle/YtStyle.java) -->
+    <bool name="ytstyle_enabled">true</bool>
+</resources>

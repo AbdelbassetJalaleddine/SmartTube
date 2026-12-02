@@ -1,0 +1,23 @@
+// YT Style flavor: SmartTube with a YouTube-like look.
+// Applied from the last line of smarttubetv/build.gradle so the upstream file
+// only gets a single extra line (keeps merge conflicts rare).
+//
+// Build:   ./gradlew assembleStytRelease
+// Output:  smarttubetv/build/outputs/apk/styt/release/SmartTube_yt_<version>_<abi>.apk
+//
+// Flavor name must start with "st" (upstream strips the first two letters for the APK name).
+
+android {
+    productFlavors {
+        styt {
+            dimension "default"
+            // Own package name: installs next to the official SmartTube and
+            // never gets replaced by it (or offered official updates).
+            applicationId "org.smarttube.ytstyle"
+            targetSdkVersion project.properties.compileSdkVersion
+            // Library modules (common, youtubeapi, ...) only know stbeta/ststable/stfdroid.
+            // Use their stable variant for this flavor.
+            matchingFallbacks = ['ststable']
+        }
+    }
+}

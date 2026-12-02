@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    YT Style theme.
+    Replaces the "Dark Grey" color scheme (SmartTube's default scheme) with a YouTube-like look.
+    These styles REPLACE the upstream ones with the same name in src/main/res/values/styles.xml,
+    so if upstream changes the Dark Grey styles, copy their new items here too
+    (the sync workflow opens an issue when that file changes upstream).
+    Other color schemes in Settings > Main UI still work as before.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Player (also used for the suggestions row under the player) -->
+    <style name="App.Theme.DarkGrey.Player" parent="App.Theme.Leanback.Player">
+        <!-- upstream items -->
+        <item name="playbackProgressPrimaryColor">@color/red</item>
+        <item name="playbackProgressSecondaryColor">@color/light_red</item>
+        <item name="playbackControlsIconHighlightColor">@color/red</item>
+        <item name="cardProgressStyle">@style/ProgressBarHorizontal.Dark</item>
+        <item name="android:colorAccent" tools:targetApi="21">@color/semi_red</item>
+        <!-- changed -->
+        <item name="shelfBackground">@color/ytstyle_background</item>
+        <item name="cardDefaultBackground">@color/ytstyle_background</item>
+        <!-- YT Style additions -->
+        <item name="detailsDescriptionTitleStyle">@style/YtStyle.PlayerTitle</item>
+        <item name="detailsDescriptionSubtitleStyle">@style/YtStyle.PlayerSubtitle</item>
+        <item name="playbackControlsTimeStyle">@style/YtStyle.PlayerTime</item>
+        <item name="rowHeaderStyle">@style/YtStyle.RowHeader</item>
+    </style>
+
+    <!-- Home, search, channels, subscriptions... -->
+    <style name="App.Theme.DarkGrey.Browse" parent="App.Theme.Leanback.Browse">
+        <!-- upstream items -->
+        <item name="brandAccentColor">@color/semi_red</item>
+        <item name="cardProgressStyle">@style/ProgressBarHorizontal.Dark</item>
+        <item name="appLogo">@mipmap/app_logo_semi_red</item>
+        <!-- changed -->
+        <item name="android:windowBackground">@color/ytstyle_background</item>
+        <item name="brandColor">@color/ytstyle_background</item>
+        <item name="shelfBackground">@color/ytstyle_background</item>
+        <item name="cardDefaultBackground">@color/ytstyle_background</item>
+        <!-- YT Style additions -->
+        <item name="rowHeaderStyle">@style/YtStyle.RowHeader</item>
+    </style>
+
+    <style name="App.Theme.DarkGrey.GuidedStep" parent="App.Theme.Leanback.GuidedStep">
+        <item name="android:windowBackground">@color/ytstyle_background</item>
+        <item name="shelfBackground">@color/ytstyle_background</item>
+    </style>
+
+    <!-- Row titles on the home and search screens ("Recommended", "Subscriptions"...) -->
+    <style name="YtStyle.RowHeader" parent="Widget.Leanback.Row.Header">
+        <item name="android:textAppearance">@style/YtStyle.RowHeader.Text</item>
+    </style>
+    <style name="YtStyle.RowHeader.Text" parent="TextAppearance.Leanback.Row.Header">
+        <item name="android:textColor">@color/ytstyle_text_primary</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <!-- Player: video title and channel name above the progress bar -->
+    <style name="YtStyle.PlayerTitle" parent="Widget.Leanback.DetailsDescriptionTitleStyle">
+        <item name="android:textAppearance">@style/YtStyle.PlayerTitle.Text</item>
+    </style>
+    <style name="YtStyle.PlayerTitle.Text" parent="TextAppearance.Leanback.DetailsDescriptionTitle">
+        <item name="android:textColor">@color/ytstyle_text_primary</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="YtStyle.PlayerSubtitle" parent="Widget.Leanback.DetailsDescriptionSubtitleStyle">
+        <item name="android:textAppearance">@style/YtStyle.PlayerSubtitle.Text</item>
+    </style>
+    <style name="YtStyle.PlayerSubtitle.Text" parent="TextAppearance.Leanback.DetailsDescriptionSubtitle">
+        <item name="android:textColor">@color/ytstyle_text_secondary</item>
+    </style>
+
+    <!-- Player: "1:23 / 10:45" and the other small labels -->
+    <style name="YtStyle.PlayerTime" parent="Widget.Leanback.PlaybackControlsTimeStyle">
+        <item name="android:textAppearance">@style/YtStyle.PlayerTime.Text</item>
+    </style>
+    <style name="YtStyle.PlayerTime.Text" parent="TextAppearance.Leanback.PlaybackControlsTime">
+        <item name="android:textColor">@color/ytstyle_text_primary</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+</resources>

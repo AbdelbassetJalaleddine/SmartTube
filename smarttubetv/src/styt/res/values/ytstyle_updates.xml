@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- YT Style: the built-in updater must never offer the official APK.
+         Left empty here (local builds have no updates). The GitHub build workflow replaces this
+         file at build time with a link to your own yt-latest release (smarttube_yt.json). -->
+    <string-array name="update_urls" />
+</resources>

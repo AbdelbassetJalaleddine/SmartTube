@@ -1,0 +1,124 @@
+# YT Style - Sync with SmartTube stable
+# Once a day: checks the official SmartTube STABLE version. If it is newer than what yt-style is
+# based on, merges it into yt-style, pushes, and starts the build.
+#
+# - Merge conflict      -> nothing is pushed, an issue is opened with the conflicting files.
+# - Upstream changed a file that YT Style copies or depends on (ytstyle/OVERRIDES.txt)
+#                        -> the build still runs, and an issue is opened so you can check that screen.
+# - Upstream changes to .github/ are ignored (keeps our workflows, and lets GITHUB_TOKEN push).
+
+name: YT Style - Sync with SmartTube stable
+
+on:
+  schedule:
+    - cron: '23 1 * * *'   # every day, 01:23 UTC
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: 'Build even if there is no new stable version'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: ytstyle-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      updated: ${{ steps.merge.outputs.updated }}
+    steps:
+      - name: Checkout yt-style
+        uses: actions/checkout@v4
+        with:
+          ref: yt-style
+          fetch-depth: 0
+
+      - name: Fetch upstream
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/yuliskov/SmartTube.git
+          git fetch --no-tags upstream master
+
+      - name: Merge the new stable version
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          STABLE=$(bash ytstyle/scripts/find_stable_commit.sh upstream/master)
+          read -r SHA NAME CODE <<< "$STABLE"
+          if [ -z "${SHA:-}" ] || [ -z "${CODE:-}" ]; then
+            echo "::error::Could not find the SmartTube stable commit."
+            exit 1
+          fi
+          echo "Official stable: $NAME ($CODE) = $SHA"
+
+          if git merge-base --is-ancestor "$SHA" HEAD; then
+            echo "yt-style already has stable $NAME. Nothing to do."
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+            echo "Already on SmartTube stable $NAME." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          OLD=$(cut -d' ' -f1 ytstyle/UPSTREAM_STABLE)
+
+          git merge --no-commit --no-ff "$SHA" || true
+          if ! git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+            echo "::error::git merge did not start (see the log above)."
+            exit 1
+          fi
+
+          # Ignore anything upstream changed under .github/ (their CI, our workflows stay as they are)
+          git reset -q HEAD -- .github
+          git checkout HEAD -- .github
+          git clean -fdq -- .github
+
+          CONFLICTS=$(git diff --name-only --diff-filter=U || true)
+          if [ -n "$CONFLICTS" ]; then
+            git merge --abort
+            TITLE="Merge conflict with SmartTube stable $NAME"
+            BODY=$(printf 'The daily sync could not merge SmartTube stable **%s** (`%s`) into `yt-style`.\n\nConflicting files:\n%s\n\nFix it on your computer:\n```\ngit checkout yt-style\ngit fetch https://github.com/yuliskov/SmartTube.git master\ngit merge %s\n# fix the files above, then commit and push\n```\nAfter you push, the build runs on its own.' \
+              "$NAME" "$SHA" "$(printf '%s\n' "$CONFLICTS" | sed 's/^/- `/; s/$/`/')" "$SHA")
+            if [ -z "$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[].number')" ]; then
+              gh issue create --title "$TITLE" --body "$BODY" || echo "::warning::Could not open an issue (are Issues enabled in the repo settings?)"
+            fi
+            printf '### Merge conflict\n%s\n' "$CONFLICTS" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Merge conflict with SmartTube stable $NAME. See the issue / summary."
+            exit 1
+          fi
+
+          echo "$SHA $NAME $CODE" > ytstyle/UPSTREAM_STABLE
+          git add ytstyle/UPSTREAM_STABLE
+          git commit -m "Merge SmartTube stable $NAME ($CODE)"
+
+          # Did upstream change files that YT Style copies or hooks into?
+          WATCH=$(grep -vE '^\s*(#|$)' ytstyle/OVERRIDES.txt | sort -u)
+          CHANGED=$(git diff --name-only "$OLD" "$SHA" | sort -u)
+          HITS=$(comm -12 <(printf '%s\n' "$WATCH") <(printf '%s\n' "$CHANGED") || true)
+
+          git push origin HEAD:yt-style
+          echo "updated=true" >> "$GITHUB_OUTPUT"
+          echo "Merged SmartTube stable $NAME ($CODE)." >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "$HITS" ]; then
+            TITLE="Check YT Style after SmartTube $NAME"
+            BODY=$(printf 'SmartTube stable **%s** changed files that YT Style copies or hooks into. The build still runs, but check these screens on the TV and copy any upstream changes into the YT Style versions (see `ytstyle/PATCHES.md`).\n\n%s\n\nFull upstream diff: https://github.com/yuliskov/SmartTube/compare/%s...%s' \
+              "$NAME" "$(printf '%s\n' "$HITS" | sed 's/^/- `/; s/$/`/')" "$OLD" "$SHA")
+            gh issue create --title "$TITLE" --body "$BODY" || echo "::warning::Could not open an issue (are Issues enabled in the repo settings?)"
+            printf '### Files to review\n%s\n' "$HITS" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  build:
+    needs: sync
+    if: needs.sync.outputs.updated == 'true' || github.event.inputs.force_build == 'true'
+    uses: ./.github/workflows/ytstyle-build.yml
+    secrets: inherit
+    permissions:
+      contents: write

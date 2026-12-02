@@ -93,6 +93,8 @@ public class VideoCardPresenter extends LongClickPresenter {
     }
 
     private void updateCardBackgroundColor(ComplexImageCardView view, boolean selected) {
+        if (com.liskovsoft.smartyoutubetv2.tv.ytstyle.YtStyle.styleVideoCard(view, selected)) return; // YT Style
+
         int backgroundColor = selected ? mSelectedBackgroundColor : mDefaultBackgroundColor;
         int textColor = selected ? mSelectedTextColor : mDefaultTextColor;
 

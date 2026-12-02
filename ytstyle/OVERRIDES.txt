@@ -1,0 +1,34 @@
+# Upstream files that YT Style copies, replaces or hooks into.
+# When the daily sync merges a new SmartTube stable that changed any of these,
+# it opens an issue so you can check that screen. One path per line.
+
+# Copied and changed in src/styt/res/layout/
+smarttubetv/src/main/res/layout/lb_playback_transport_controls_row.xml
+smarttubetv/src/main/res/layout/icon_header_item.xml
+
+# Dark Grey styles copied into src/styt/res/values/ytstyle_theme.xml
+smarttubetv/src/main/res/values/styles.xml
+
+# Card sizes overridden in src/styt/res/values/ytstyle_dimens.xml
+smarttubetv/src/main/res/values/dimens.xml
+
+# One-line hook (YtStyle.styleVideoCard)
+smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java
+
+# Card views and ids YtStyle relies on (main_image_wrapper, info_field, title_text, content_text, extra_text_badge)
+smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/widgets/complexcardview/ComplexImageCardView.java
+smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/widgets/complexcardview/ComplexImageView.java
+smarttubetv/src/main/res/layout/text_badge_image_view.xml
+smarttubetv/src/main/res/layout/lb_image_card_view.xml
+
+# Player code that uses the ids / focus order of the player layout
+smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/PlaybackTransportRowPresenter.java
+smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/PlaybackTransportRowView.java
+
+# Left menu item presenter (uses icon_header_item.xml)
+smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/IconHeaderItemPresenter.java
+
+# Flavor setup (ytstyle.gradle copies the ststable flavor; strings/icons copied from src/ststable).
+# smarttubetv/build.gradle is left out on purpose: it changes with every release (version bump).
+smarttubetv/src/ststable/res/values/strings.xml
+common/src/ststable/res/values/update_urls.xml
